@@ -3,8 +3,7 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-d
 import { GameProvider } from './context/GameContext';
 import Home from './components/Home';
 import Lobby from './components/Lobby';
-import GameSetup from './components/GameSetup';
-import PlayerRegistration from './components/PlayerRegistration';
+
 import GameBoard from './components/GameBoard';
 import GameFinished from './components/GameFinished';
 
