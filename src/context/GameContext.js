@@ -107,21 +107,36 @@ export const GameProvider = ({ children }) => {
   const [state, dispatch] = useReducer(gameReducer, initialState);
   const socket = useSocket();
 
+  // Persist session to localStorage so page refresh can rejoin
+  useEffect(() => {
+    if (state.roomCode && state.playerName && state.gamePhase !== 'home' && state.gamePhase !== 'finished') {
+      localStorage.setItem('sns_session', JSON.stringify({
+        roomCode: state.roomCode,
+        playerName: state.playerName,
+        gamePhase: state.gamePhase,
+      }));
+    } else if (state.gamePhase === 'home' || state.gamePhase === 'finished') {
+      localStorage.removeItem('sns_session');
+    }
+  }, [state.roomCode, state.playerName, state.gamePhase]);
+
   useEffect(() => {
     if (!socket) return;
 
     socket.on('game_created', (game) => {
-      dispatch({
-        type: 'JOIN_GAME_SUCCESS',
-        payload: { ...game, myId: socket.id }
-      });
+      dispatch({ type: 'JOIN_GAME_SUCCESS', payload: { ...game, myId: socket.id } });
     });
 
     socket.on('game_joined', (game) => {
-      dispatch({
-        type: 'JOIN_GAME_SUCCESS',
-        payload: { ...game, myId: socket.id }
-      });
+      dispatch({ type: 'JOIN_GAME_SUCCESS', payload: { ...game, myId: socket.id } });
+    });
+
+    // Fired after rejoin_game (page refresh reconnect)
+    socket.on('game_rejoined', (game) => {
+      dispatch({ type: 'JOIN_GAME_SUCCESS', payload: { ...game, myId: socket.id } });
+      if (game.gameState === 'PLAYING') {
+        dispatch({ type: 'GAME_STARTED', payload: game });
+      }
     });
 
     socket.on('player_joined', ({ players }) => {
@@ -137,8 +152,6 @@ export const GameProvider = ({ children }) => {
     });
 
     socket.on('number_eliminated', (data) => {
-      // data: { number, eliminatedPlayers, currentTurnIndex }
-      // We might get full player objects in eliminatedPlayers
       dispatch({ type: 'NUMBER_ELIMINATED', payload: data });
     });
 
@@ -157,6 +170,7 @@ export const GameProvider = ({ children }) => {
     return () => {
       socket.off('game_created');
       socket.off('game_joined');
+      socket.off('game_rejoined');
       socket.off('player_joined');
       socket.off('player_ready_update');
       socket.off('player_left');
@@ -166,6 +180,7 @@ export const GameProvider = ({ children }) => {
       socket.off('error');
     };
   }, [socket]);
+
 
   return (
     <GameContext.Provider value={{ state, dispatch, socket }}>
